@@ -10,8 +10,8 @@
 //          (PCSrcE) flushes the instruction held in this stage.
 //          The register file write port is driven by the Writeback
 //          stage (RegWriteW/RdW/ResultW).
-// Author:  Ratko Pilipovic
-// Date:    10 August 2026
+// Author:  Ratko Pilipovic, Lovro Petric, Matevz Kovacic
+// Date:    10 August 2026, 5 December 2026
 ///////////////////////////////////////////////////////////////////////
 
 module idu (input  logic        clk, reset,

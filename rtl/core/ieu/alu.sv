@@ -4,8 +4,8 @@
 // Purpose: Arithmetic-logic unit for the HIPV core. Implements the
 //          ten RV32I integer operations selected by ALUControl
 //          (encoding in hipv_pkg). Shift amount is B[4:0].
-// Author:  Ratko Pilipovic
-// Date:    10 August 2026
+// Author:  Ratko Pilipovic, Lovro Petric, Matevz Kovacic
+// Date:    10 August 2026, 5 December 2026
 ///////////////////////////////////////////////////////////////////////
 
 module alu (input  logic [31:0] A, B,

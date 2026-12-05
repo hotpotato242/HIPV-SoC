@@ -6,8 +6,8 @@
 //          valid/ready handshakes and the hazard unit (forwarding).
 //          Two OBI master ports: instruction fetch (read-only) and
 //          data (read/write).
-// Author:  Ratko Pilipovic
-// Date:    10 August 2026
+// Author:  Ratko Pilipovic, Lovro Petric, Matevz Kovacic
+// Date:    10 August 2026, 5 December 2026
 ///////////////////////////////////////////////////////////////////////
 
 module hipv_core (input  logic        clk, reset,

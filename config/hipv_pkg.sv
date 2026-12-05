@@ -4,8 +4,8 @@
 // Purpose: Shared constants for the HIPV core: control signal
 //          encodings and RV32I opcodes. Imported by decode and
 //          execute logic so both sides agree on the encodings.
-// Author:  Ratko Pilipovic
-// Date:    10 August 2026
+// Author:  Ratko Pilipovic, Lovro Petric, Matevz Kovacic
+// Date:    10 August 2026, 5 December 2026
 ///////////////////////////////////////////////////////////////////////
 
 // not every unit uses every constant; that is fine for a shared package

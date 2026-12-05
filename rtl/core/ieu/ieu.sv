@@ -13,8 +13,8 @@
 //          fires exactly in the cycle the instruction leaves E; while
 //          the Memory stage stalls (e.g. a load in flight) forwarded
 //          operands may not be resolved yet and must not redirect.
-// Author:  Ratko Pilipovic
-// Date:    10 August 2026
+// Author:  Ratko Pilipovic, Lovro Petric, Matevz Kovacic
+// Date:    10 August 2026, 5 December 2026
 ///////////////////////////////////////////////////////////////////////
 
 module ieu (input  logic        clk, reset,

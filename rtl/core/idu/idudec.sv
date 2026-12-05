@@ -9,8 +9,8 @@
 //          PC + imm adder in Execute.
 //          Unimplemented opcodes (fence, system, ...) decode to an
 //          all-zero control word and pass through as a nop.
-// Author:  Ratko Pilipovic
-// Date:    10 August 2026
+// Author:  Ratko Pilipovic, Lovro Petric, Matevz Kovacic
+// Date:    10 August 2026, 5 December 2026
 ///////////////////////////////////////////////////////////////////////
 
 module idudec (input  logic [6:0] OpD,
