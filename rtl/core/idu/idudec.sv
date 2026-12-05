@@ -17,7 +17,8 @@ module idudec (input  logic [6:0] OpD,
                input  logic [2:0] Funct3D,
                // HW1 Task 1: funct7[5] alone cannot tell the new instructions
                // apart. Which instruction bits does the decoder need?
-               input  logic       Funct7b5D,
+               input  logic [6:0] Funct7b,
+               input logic [4:0] Rs2D,
                output logic       RegWriteD,
                output logic [2:0] ImmSrcD,
                output logic [1:0] ALUSrcAD,
@@ -26,7 +27,7 @@ module idudec (input  logic [6:0] OpD,
                output logic [1:0] ResultSrcD,
                // HW1 Task 2: a control output that marks a multiply
                output logic       BranchD, JumpD, JalrD,
-               output logic [3:0] ALUControlD);
+               output logic [4:0] ALUControlD);
 
   import hipv_pkg::*;
 
@@ -56,23 +57,65 @@ module idudec (input  logic [6:0] OpD,
     endcase
 
   // sub only exists as an R-type encoding (addi has no subi)
-  assign RtypeSubD = Funct7b5D & OpD[5];
+  assign RtypeSubD = Funct7b[5] & OpD[5];
 
   // ALU decoder
   // HW1 Task 1: decode the Zba/Zbb instructions here, without changing
   // what the RV32I encodings that share their funct3 decode to.
+  logic [4:0] ALUBaseD;
+  //tukaj je shranjena default vrednost decoda, torej funct3D case statement
   always_comb
     if (ALUOpD == 2'b10)
       case (Funct3D)
-        3'b000:  ALUControlD = RtypeSubD ? ALU_SUB : ALU_ADD;
-        3'b001:  ALUControlD = ALU_SLL;
-        3'b010:  ALUControlD = ALU_SLT;
-        3'b011:  ALUControlD = ALU_SLTU;
-        3'b100:  ALUControlD = ALU_XOR;
-        3'b101:  ALUControlD = Funct7b5D ? ALU_SRA : ALU_SRL;
-        3'b110:  ALUControlD = ALU_OR;
-        default: ALUControlD = ALU_AND;
+        3'b000:  ALUBaseD = RtypeSubD ? ALU_SUB : ALU_ADD;
+        3'b001:  ALUBaseD = ALU_SLL;
+        3'b010:  ALUBaseD = ALU_SLT;
+        3'b011:  ALUBaseD = ALU_SLTU;
+        3'b100:  ALUBaseD = ALU_XOR;
+        3'b101:  ALUBaseD = Funct7b[5] ? ALU_SRA : ALU_SRL;
+        3'b110:  ALUBaseD = ALU_OR;
+        default: ALUBaseD = ALU_AND;
       endcase
-    else ALUControlD = ALU_ADD;  // address / target computation
+    else ALUBaseD = ALU_ADD;  // address / target computation
+
+    always_comb begin 
+      if (ALUOpD==2'b10) begin
+        if (OpD==OP_RTYPE) begin  
+          case (Funct7b)
+            7'b0010000: case (Funct3D)
+                    3'b010: ALUControlD=ALU_SH1ADD;
+                    3'b100: ALUControlD=ALU_SH2ADD;
+                    3'b110: ALUControlD=ALU_SH3ADD;
+                    default: ALUControlD=ALUBaseD;
+                  endcase
+            7'b0100000: case (Funct3D) 
+                    3'b111: ALUControlD=ALU_ANDN;
+                    3'b110: ALUControlD=ALU_ORN;
+                    3'b100: ALUControlD=ALU_XNOR;
+                    default: ALUControlD=ALUBaseD;
+                  endcase
+
+            7'b0000101: case (Funct3D)
+                    3'b100: ALUControlD=ALU_MIN;
+                    3'b101: ALUControlD=ALU_MINU;
+                    3'b110: ALUControlD=ALU_MAX;
+                    3'b111: ALUControlD=ALU_MAXU;
+                    default: ALUControlD=ALUBaseD;
+                  endcase
+            default: ALUControlD=ALUBaseD;
+          endcase 
+        end else if (OpD==OP_IALU && Funct3D==3'b001) begin
+          if (Funct7b==7'b0110000) begin
+            case (Rs2D)
+              5'b00000: ALUControlD=ALU_CLZ;
+              5'b00010: ALUControlD=ALU_CPOP;
+              default: ALUControlD=ALUBaseD;
+            endcase
+          end  else ALUControlD=ALUBaseD;
+        end else ALUControlD=ALUBaseD;
+
+      end else ALUControlD=ALU_ADD;
+      
+    end
 
 endmodule
