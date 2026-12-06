@@ -1,0 +1,103 @@
+TASK 2: Zmmul
+==============================================================================
+TODO: 000 mul, 001 mulh, 010 mulhsu, 011 mulhu
+Bottom up approach:
+
+1. MUL unit
+------------
+
+Multi-cycle multiplier for the Zmmul extension (only mul, mulh, mulhsu and mulhu instructions)
+consists of mul.sv that contains the 16x16 unsigned multiplier that computes one
+partial product per cycle and a mulctrl.sv that contains the state transition logic.
+
+1.1 mulctrl
+
+Added signals:
+- Start (<-): transition from IDLE to BUSY state
+- Ack (<-): acknowledge the completion and transition from DONE to IDLE state
+- Busy, Done (->): signals tied to the BUSY and DONE state respectively
+- AccEn (State == BUSY) (->): confirm that one of the  partial products should be 
+  computing in the current cycle
+- Step [1:0] (->): current step so A/B halves can be appropriately selected for partial products
+
+The core of mulctrl is a simple state machine inside of `always_ff` block [https://laspp.github.io/digital_design_lab/chapters/hw1.html#a-suggested-control-unit-mulctrl]
+
+1.2 mul
+
+The input signals A, B and Funct3 are only valid for one clock cycle when Start is high so
+we have internal registers RegA, RegB and Highword (Funct3 != 3'b000) to capture these values inside of
+an `always_ff` block.
+
+Highword is there so we know what the value we output to Result should be - 
+mul wants bottom half of the 64b multiplication result while mulh, mulhsu and mulhu want the top half.
+
+The Acc is the accumulator register for the running total (32b * 32b can be up to 64b long).
+
+Step and AccEn signals come from the mulctrl and tell which of the 4 smaller multiplications
+we are currently on and whether we are actually in the computational phase respectively.
+
+1.2.1 signed multiplication correction
+
+AccInit is constantly assigned the correction value to save one cycle at the end of the
+4 multiplication steps but the value is used only once in the `always_ff` when Start is high.
+mul (000) only takes the bottom half of the 64b result which is always the same (signedness only matters in top half) so no correction is needed.
+mulh (001) operates on two signed operands so subtract B if A is negative and vice versa.
+mulhsu (010) performs signed * unsigned so subtract B if A is negative.
+mulhu (011) operates on two unsigned operands so no correction is needed.
+
+Mathematically speaking AccInit = -(CorrectionA + CorrectionB)*2^32 (mod 2^64)
+In System verilog that is written as `assign AccInit = {32'b0 - CorrectionA - CorrectionB, 32'b0};`
+
+1.2.2 partial products
+
+AHalf and BHalf are constantly assigned based on Step[1] and Step[0] respectively.
+Product is constantly assigned to AHalf * BHalf;
+
+Inside of the `always_comb` block there is case(Step) which shifts the Product accordingly.
+On Step 0 the Shifted value is Product itself with top half of 64b zero-filled.
+On Step 1 and 2 the shift left is 16b and on Step 3 it is 32b.
+
+In the `always_ff` block when AccEn is high Acc gets the value of Acc + Shifted.
+
+1.2.3 Result
+
+Result is a constant assignment of the top or the bottom bits of Acc register depending on the
+originally captured Highword.
+
+2. Decoding
+------------
+
+First we introduced a new output signal named MulD that tells the later stages that a multiplication
+instruction is currently being processed.
+We had to separate the original RegWriteD (which tells us whether current instruction writes a register)
+into two separate wires RegWriteBaseD and RegWriteD. RegWriteBaseD takes the original bit from ControlsD
+and RegWriteD is assigned if RegWriteBaseD AND current instruction in decode unit is NOT a (unsuported) divide instruction.
+
+MulD is high when OpD==OP_RTYPE && Funct7b == 7'b0000001 && ~Funct3D[2];
+DivD is high when OpD==OP_RTYPE && Funct7b == 7'b0000001 && Funct3D[2];
+
+3. Propagation
+---------------
+
+MulD is then propagated from idudec -> idu -> hipv_core -> ieu.
+
+4. IEU
+-------
+
+New internal signals:
+- MulE: one of the bits in the control register (ctrlreg -> now extended from 15 to 16 bits to accomodate MulE)
+- MulStart: tells mul (and mulctrl) that it can start the multiplication
+- MulAck: tells mul (and mulctrl) it has taken the computed result (State: DONE -> IDLE)
+- MulBusy
+- MulDone
+- MulResult
+- ALUOutE: the ALU's answer before choosing between the ALU and the multiplier
+
+ReadyE (part of the IDU-IEU handshake) has been changed from `~ValidEReg | ReadyM` to
+`~ValidEReg | (MulE ? MulAck : ReadyM)`. That means that IEU can perform the handshake
+with IDU if there is no real instruction in IEU OR multiply is happening and has been acknowledged
+otherwise if MEM stage is ready.
+
+Likewise ValidE has been changed from `ValidEReg` to `ValidEReg & (~MulE | MulDone)`
+which means that IEU has valid data if it currently has valid instruction and
+a multiplication is not happening or it has already finished.

@@ -18,7 +18,7 @@ module idudec (input  logic [6:0] OpD,
                // HW1 Task 1: funct7[5] alone cannot tell the new instructions
                // apart. Which instruction bits does the decoder need?
                input  logic [6:0] Funct7b,
-               input logic [4:0] Rs2D,
+               input  logic [4:0] Rs2D,
                output logic       RegWriteD,
                output logic [2:0] ImmSrcD,
                output logic [1:0] ALUSrcAD,
@@ -27,7 +27,8 @@ module idudec (input  logic [6:0] OpD,
                output logic [1:0] ResultSrcD,
                // HW1 Task 2: a control output that marks a multiply
                output logic       BranchD, JumpD, JalrD,
-               output logic [4:0] ALUControlD);
+               output logic [4:0] ALUControlD,
+               output logic MulD);
 
   import hipv_pkg::*;
 
@@ -35,7 +36,9 @@ module idudec (input  logic [6:0] OpD,
   logic [1:0]  ALUOpD;
   logic        RtypeSubD;
 
-  assign {RegWriteD, ImmSrcD, ALUSrcAD, ALUSrcBD, MemWriteD, ResultSrcD,
+  logic        RegWriteBaseD, DivD;
+
+  assign {RegWriteBaseD, ImmSrcD, ALUSrcAD, ALUSrcBD, MemWriteD, ResultSrcD,
           BranchD, JumpD, JalrD, ALUOpD} = ControlsD;
 
   // main decoder
@@ -55,6 +58,11 @@ module idudec (input  logic [6:0] OpD,
       OP_AUIPC:  ControlsD = {1'b1, IMM_U, SRCA_PC,   1'b1, 1'b0, RESULT_ALU, 1'b0, 1'b0, 1'b0, 2'b00};
       default:   ControlsD = 15'b0;  // unimplemented opcode: nop
     endcase
+
+  assign MulD = OpD == OP_RTYPE && Funct7b == 7'b0000001 && Funct3D[2] == 1'b0;
+
+  assign DivD = OpD == OP_RTYPE && Funct7b == 7'b0000001 && Funct3D[2] == 1'b1;
+  assign RegWriteD = RegWriteBaseD & ~DivD;
 
   // sub only exists as an R-type encoding (addi has no subi)
   assign RtypeSubD = Funct7b[5] & OpD[5];
